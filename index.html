@@ -13,7 +13,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,sans-serif;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
-header{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;padding:10px 4px}
+header{flex-wrap:wrap;gap:6px;width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;padding:10px 4px}
 h1{margin:0;font-size:1.8rem}
 .stats{font-size:.85rem}
 #msg{min-height:1.6em;font-weight:700;margin:4px 0}
@@ -34,14 +34,26 @@ h1{margin:0;font-size:1.8rem}
 </style>
 </head>
 <body>
-<header><h1>كلمة</h1><div class="stats" id="st"></div><button class="nb" id="nw">لعبة جديدة</button></header>
+<header><h1>كلمة</h1><div class="stats" id="st"></div><span><button class="nb" id="hb">تلميح</button> <button class="nb" id="nw">لعبة جديدة</button></span></header>
 <div id="msg" role="status" aria-live="polite"></div>
 <div id="board"></div>
 <div id="kb"></div>
 <script>
 const WORDS="مدرسة مكتبة سيارة حديقة مفتاح نافذة كتابة حاسوب صحراء بحيرة فراشة عصفور دجاجة سفينة مهندس معلمة طبيبة مزرعة حقيبة ملعقة جزيرة مدينة حكاية رسالة مسافر تفاحة بطاطا طماطم دلفين غزالة زرافة طاولة سجادة مروحة مصباح ميزان مفكرة صاروخ سحابة عاصفة صحيفة رياضة بطولة مكنسة غسالة ثلاجة بستان قنديل بنفسج سنبلة حمامة ثعبان تمساح دراجة".split(" ");
 const ROWS=["ضصثقفغعهخحج","شسيبلاتنمكط","ئءؤرىةوزظد"];
+const CATS={"مكان":"مدرسة مكتبة حديقة مزرعة مدينة بستان","مركبة":"سيارة سفينة صاروخ دراجة","حيوان":"فراشة عصفور دجاجة دلفين غزالة زرافة حمامة ثعبان تمساح","طعام":"تفاحة بطاطا طماطم","مهنة أو شخص":"مهندس معلمة طبيبة مسافر","جهاز":"حاسوب مروحة مصباح غسالة ثلاجة","من الطبيعة":"صحراء بحيرة جزيرة سحابة عاصفة","نبات":"بنفسج سنبلة","أثاث":"طاولة سجادة","من الأشياء":"مفتاح حقيبة ملعقة ميزان مفكرة مكنسة قنديل نافذة","نشاط":"كتابة رياضة بطولة","قراءة وأدب":"حكاية رسالة صحيفة"};
+const ORD=["الأول","الثاني","الثالث","الرابع","الخامس"];
 const N=5,T=6;
+let hints,known;
+function catOf(w){for(const k in CATS)if(CATS[k].split(" ").includes(w))return k;return ""}
+function hint(){
+  if(over)return;
+  if(hints===0){hints=1;$("msg").textContent="التصنيف: "+catOf(ans);return}
+  if(hints>=3){$("msg").textContent="استخدمت كل التلميحات";return}
+  const free=[];for(let i=0;i<N;i++)if(!known.has(i))free.push(i);
+  const i=free[Math.floor(Math.random()*free.length)];known.add(i);hints++;
+  $("msg").textContent="الحرف "+ORD[i]+" هو: "+ans[i];
+}
 let ans,cur,row,over,keys={};
 const $=id=>document.getElementById(id);
 const norm=s=>s.replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
@@ -49,7 +61,7 @@ function stats(){try{return JSON.parse(localStorage.getItem("kalima"))||{w:0,p:0
 function save(s){try{localStorage.setItem("kalima",JSON.stringify(s))}catch(e){}}
 function showStats(){const s=stats();$("st").textContent="فوز "+s.w+" من "+s.p+" · تتابع "+s.s}
 function start(){
-  ans=norm(WORDS[Math.floor(Math.random()*WORDS.length)]);cur="";row=0;over=false;keys={};
+  ans=norm(WORDS[Math.floor(Math.random()*WORDS.length)]);hints=0;known=new Set();cur="";row=0;over=false;keys={};
   $("msg").textContent="خمّن كلمة من 5 حروف";
   const b=$("board");b.innerHTML="";
   for(let r=0;r<T;r++){const d=document.createElement("div");d.className="row";for(let c=0;c<N;c++){const t=document.createElement("div");t.className="t";d.appendChild(t)}b.appendChild(d)}
@@ -72,7 +84,7 @@ function press(k){
 function submit(){
   if(cur.length<N){$("msg").textContent="الكلمة ناقصة، أكمل 5 حروف";return}
   const res=Array(N).fill("no"),left=[...ans];
-  for(let i=0;i<N;i++)if(cur[i]===ans[i]){res[i]="ok";left[i]=null}
+  for(let i=0;i<N;i++)if(cur[i]===ans[i]){res[i]="ok";left[i]=null;known.add(i)}
   for(let i=0;i<N;i++)if(res[i]==="no"){const j=left.indexOf(cur[i]);if(j>-1){res[i]="mid";left[j]=null}}
   const tiles=$("board").children[row].children,rank={no:0,mid:1,ok:2};
   for(let i=0;i<N;i++){tiles[i].classList.add(res[i]);const c=cur[i];if(!keys[c]||rank[res[i]]>rank[keys[c]])keys[c]=res[i]}
@@ -84,7 +96,7 @@ function submit(){
   $("msg").textContent="";
 }
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey)return;if(e.key==="Enter"||e.key==="Backspace")press(e.key);else if(e.key.length===1)press(e.key)});
-$("nw").onclick=start;
+$("nw").onclick=start;$("hb").onclick=hint;
 start();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
