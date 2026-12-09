@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>كلمة</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3557">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#e9eef3;--ink:#1d3557;--tile:#fff;--line:#b9c4d0;--ok:#2a8f5b;--mid:#e3a21a;--no:#5d6875;--key:#cfd8e2}
+@media (prefers-color-scheme:dark){:root{--bg:#121a26;--ink:#e8eef5;--tile:#1c2738;--line:#3a4a60;--key:#2c3b52}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,sans-serif;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+header{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center;padding:10px 4px}
+h1{margin:0;font-size:1.8rem}
+.stats{font-size:.85rem}
+#msg{min-height:1.6em;font-weight:700;margin:4px 0}
+#board{display:grid;gap:6px;margin:6px 0 14px}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.t{width:clamp(48px,14vw,62px);aspect-ratio:1;background:var(--tile);border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;font-size:1.7rem;font-weight:700}
+.t.f{border-color:var(--ink)}
+.t.ok,.t.mid,.t.no{color:#fff;border-color:transparent}
+.t.ok{background:var(--ok)}.t.mid{background:var(--mid)}.t.no{background:var(--no)}
+#kb{width:100%;max-width:460px;display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-bottom:10px}
+.kr{display:flex;gap:4px;justify-content:center}
+.k{flex:1;min-width:0;height:48px;border:0;border-radius:6px;background:var(--key);color:var(--ink);font:inherit;font-size:1.05rem;font-weight:700;cursor:pointer}
+.k.w{flex:1.6;font-size:.85rem}
+.k.ok{background:var(--ok);color:#fff}.k.mid{background:var(--mid);color:#fff}.k.no{background:var(--no);color:#fff}
+.k:focus-visible,.nb:focus-visible{outline:3px solid var(--mid)}
+.nb{border:2px solid var(--ink);background:none;color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.t.f{transition:transform .08s}}
+</style>
+</head>
+<body>
+<header><h1>كلمة</h1><div class="stats" id="st"></div><button class="nb" id="nw">لعبة جديدة</button></header>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="board"></div>
+<div id="kb"></div>
+<script>
+const WORDS="مدرسة مكتبة سيارة حديقة مفتاح نافذة كتابة حاسوب صحراء بحيرة فراشة عصفور دجاجة سفينة مهندس معلمة طبيبة مزرعة حقيبة ملعقة جزيرة مدينة حكاية رسالة مسافر تفاحة بطاطا طماطم دلفين غزالة زرافة طاولة سجادة مروحة مصباح ميزان مفكرة صاروخ سحابة عاصفة صحيفة رياضة بطولة مكنسة غسالة ثلاجة بستان قنديل بنفسج سنبلة حمامة ثعبان تمساح دراجة".split(" ");
+const ROWS=["ضصثقفغعهخحج","شسيبلاتنمكط","ئءؤرىةوزظد"];
+const N=5,T=6;
+let ans,cur,row,over,keys={};
+const $=id=>document.getElementById(id);
+const norm=s=>s.replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
+function stats(){try{return JSON.parse(localStorage.getItem("kalima"))||{w:0,p:0,s:0}}catch(e){return{w:0,p:0,s:0}}}
+function save(s){try{localStorage.setItem("kalima",JSON.stringify(s))}catch(e){}}
+function showStats(){const s=stats();$("st").textContent="فوز "+s.w+" من "+s.p+" · تتابع "+s.s}
+function start(){
+  ans=norm(WORDS[Math.floor(Math.random()*WORDS.length)]);cur="";row=0;over=false;keys={};
+  $("msg").textContent="خمّن كلمة من 5 حروف";
+  const b=$("board");b.innerHTML="";
+  for(let r=0;r<T;r++){const d=document.createElement("div");d.className="row";for(let c=0;c<N;c++){const t=document.createElement("div");t.className="t";d.appendChild(t)}b.appendChild(d)}
+  const kb=$("kb");kb.innerHTML="";
+  ROWS.forEach((r,i)=>{const d=document.createElement("div");d.className="kr";
+    if(i==2){d.appendChild(btn("إدخال","w","Enter"))}
+    [...r].forEach(ch=>d.appendChild(btn(ch,"",ch)));
+    if(i==2){d.appendChild(btn("حذف","w","Backspace"))}
+    kb.appendChild(d)});
+  showStats();
+}
+function btn(txt,cls,key){const k=document.createElement("button");k.className="k "+cls;k.textContent=txt;k.dataset.k=key;k.onclick=()=>press(key);return k}
+function draw(){const tiles=$("board").children[row].children;for(let i=0;i<N;i++){tiles[i].textContent=cur[i]||"";tiles[i].classList.toggle("f",!!cur[i])}}
+function press(k){
+  if(over)return;
+  if(k==="Enter")return submit();
+  if(k==="Backspace"){cur=cur.slice(0,-1);return draw()}
+  if(/^[\u0621-\u064A]$/.test(k)&&cur.length<N){cur+=norm(k);draw()}
+}
+function submit(){
+  if(cur.length<N){$("msg").textContent="الكلمة ناقصة، أكمل 5 حروف";return}
+  const res=Array(N).fill("no"),left=[...ans];
+  for(let i=0;i<N;i++)if(cur[i]===ans[i]){res[i]="ok";left[i]=null}
+  for(let i=0;i<N;i++)if(res[i]==="no"){const j=left.indexOf(cur[i]);if(j>-1){res[i]="mid";left[j]=null}}
+  const tiles=$("board").children[row].children,rank={no:0,mid:1,ok:2};
+  for(let i=0;i<N;i++){tiles[i].classList.add(res[i]);const c=cur[i];if(!keys[c]||rank[res[i]]>rank[keys[c]])keys[c]=res[i]}
+  document.querySelectorAll(".k").forEach(k=>{const s=keys[k.dataset.k];if(s){k.classList.remove("ok","mid","no");k.classList.add(s)}});
+  const s=stats();
+  if(cur===ans){over=true;s.w++;s.p++;s.s++;save(s);$("msg").textContent="أحسنت! وجدتها في "+(row+1)+" محاولات";showStats();return}
+  row++;cur="";
+  if(row===T){over=true;s.p++;s.s=0;save(s);$("msg").textContent="الكلمة كانت: "+ans;showStats();return}
+  $("msg").textContent="";
+}
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey)return;if(e.key==="Enter"||e.key==="Backspace")press(e.key);else if(e.key.length===1)press(e.key)});
+$("nw").onclick=start;
+start();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
